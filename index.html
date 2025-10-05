@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>English with Sarang — Speak Practice (Duolingo-style)</title>
+  <style>
+    :root{--bg:#f4f9ff;--card:#fff;--accent:#2b8cff;--muted:#6b7280}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter, Poppins, system-ui, Arial, sans-serif;background:linear-gradient(180deg,var(--bg),#fff);color:#0b1220}
+    header{background:linear-gradient(90deg,var(--accent),#3fc0ff);color:#fff;padding:18px;text-align:center}
+    header h1{margin:0;font-size:20px}
+    .wrap{max-width:980px;margin:18px auto;padding:12px}
+    .row{display:flex;gap:16px}
+    .left{flex:1}
+    .right{width:320px}
+    .card{background:var(--card);border-radius:12px;padding:14px;box-shadow:0 6px 22px rgba(43,140,255,0.08)}
+    h2{color:var(--accent);margin-top:0}
+    .lesson{padding:8px;border-radius:8px;margin:8px 0;cursor:pointer}
+    .lesson:hover{background:#f1f9ff}
+    .controls{display:flex;gap:8px;flex-wrap:wrap}
+    button{background:var(--accent);color:#fff;border:none;padding:8px 10px;border-radius:8px;cursor:pointer}
+    button.alt{background:#eef7ff;color:var(--accent);border:1px solid #d7eefc}
+    .big{font-size:20px}
+    .answer-input{width:100%;padding:10px;border-radius:8px;border:1px solid #e6eefb;font-size:16px}
+    .feedback{margin-top:10px;font-weight:600}
+    .progress{height:12px;background:#eaf6ff;border-radius:12px;overflow:hidden}
+    .progress > i{display:block;height:12px;background:linear-gradient(90deg,var(--accent),#2fb6ff);width:0%}
+    .center{display:flex;align-items:center;justify-content:center}
+    @media(max-width:880px){.row{flex-direction:column}.right{width:100%}}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>English with Sarang — Speak Practice</h1>
+    <div style="font-size:13px;opacity:0.95">Mini Duolingo-style practice: Listen, speak, type, and get instant feedback</div>
+  </header>
+
+  <div class="wrap">
+    <div class="row">
+      <div class="left card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <h2 id="lessonTitle">Greetings — Lesson 1</h2>
+            <div style="font-size:13px;color:var(--muted)">Practice speaking & listening | Works offline in Chrome</div>
+          </div>
+          <div style="width:180px">
+            <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Today's progress</div>
+            <div class="progress"><i id="bar"></i></div>
+            <div style="font-size:12px;color:var(--muted);text-align:right;margin-top:6px" id="streak">Streak: 0 🔥</div>
+          </div>
+        </div>
+
+        <div id="taskArea" style="margin-top:14px">
+          <!-- dynamic task content -->
+          <div class="big" id="prompt">Welcome, Sarang! Select a lesson to start.</div>
+          <div style="margin-top:12px;color:var(--muted)" id="subPrompt">You will see tasks: Listen, Repeat (speak), Type, and Multiple choice.</div>
+
+          <div style="margin-top:16px" id="activityArea"></div>
+        </div>
+
+        <div style="margin-top:12px" class="controls">
+          <button id="listenBtn">🔊 Listen</button>
+          <button id="speakBtn" class="alt">🎤 Speak</button>
+          <button id="typeBtn" class="alt">⌨️ Type Answer</button>
+          <button id="mcqBtn" class="alt">❓ Quiz</button>
+        </div>
+
+        <div id="result" class="feedback"></div>
+      </div>
+
+      <div class="right">
+        <div class="card">
+          <h2>Lessons</h2>
+          <div id="lessonsList"></div>
+        </div>
+
+        <div class="card" style="margin-top:12px">
+          <h2>Vocabulary</h2>
+          <div id="vocabList"></div>
+        </div>
+
+        <div class="card" style="margin-top:12px">
+          <h2>Quick Tips</h2>
+          <ul style="margin:0;padding-left:18px;color:var(--muted)">
+            <li>Use Chrome for speech recognition.</li>
+            <li>Speak clearly; short sentences work best.</li>
+            <li>Practice daily to keep streaks.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Data
+    const lessons = [
+      {id:0, title:'Greetings', tasks:[
+        {type:'listen', text:'Good morning! How are you?'},
+        {type:'speak', text:'Hello! My name is Sarang.'},
+        {type:'type', text:'Can you help me, please?', answer:'Can you help me, please?'}
+      ]},
+      {id:1, title:'Daily Routine', tasks:[
+        {type:'listen', text:'I study at school every day.'},
+        {type:'speak', text:'I do my homework after school.'},
+        {type:'type', text:'I go to school by bus.', answer:'I go to school by bus.'}
+      ]},
+      {id:2, title:'Asking Help', tasks:[
+        {type:'listen', text:'Please speak slowly, I am learning.'},
+        {type:'speak', text:"I don't understand. Please explain."},
+        {type:'type', text:'Could you repeat that, please?', answer:'Could you repeat that, please?'}
+      ]}
+    ];
+
+    const vocabulary = [
+      {w:'Confident', m:'Sure about yourself'},
+      {w:'Practice', m:'Repeat to improve'},
+      {w:'Improve', m:'Make better'}
+    ];
+
+    // State
+    let currentLesson = 0; let currentTaskIndex = 0;
+    const storageKey = 'efs_v2';
+    const state = JSON.parse(localStorage.getItem(storageKey) || JSON.stringify({completed:{},streak:0,streakDay:null}));
+
+    // UI init
+    const lessonsList = document.getElementById('lessonsList');
+    const vocabList = document.getElementById('vocabList');
+    const promptEl = document.getElementById('prompt');
+    const subPromptEl = document.getElementById('subPrompt');
+    const activityArea = document.getElementById('activityArea');
+    const resultEl = document.getElementById('result');
+
+    function save(){ localStorage.setItem(storageKey, JSON.stringify(state)); }
+    function renderLessons(){ lessonsList.innerHTML=''; lessons.forEach((l,idx)=>{
+      const d = document.createElement('div'); d.className='lesson'; d.innerHTML = `<strong>${l.title}</strong><div style="font-size:12px;color:var(--muted)">Tasks: ${l.tasks.length}</div>`;
+      d.onclick = ()=>selectLesson(idx); lessonsList.appendChild(d);
+    }); }
+    function renderVocab(){ vocabList.innerHTML=''; vocabulary.forEach(v=>{ const div=document.createElement('div'); div.style.padding='6px 0'; div.innerHTML = `<strong>${v.w}</strong> — <span style='color:var(--muted)'>${v.m}</span> <button style='float:right' onclick="speakText('${v.w}')">🔊</button>`; vocabList.appendChild(div); }); }
+
+    function selectLesson(idx){ currentLesson = idx; currentTaskIndex = 0; document.getElementById('lessonTitle').textContent = lessons[idx].title; loadTask(); }
+
+    function loadTask(){ const task = lessons[currentLesson].tasks[currentTaskIndex]; promptEl.textContent = task.text; resultEl.textContent=''; activityArea.innerHTML='';
+      if(task.type==='listen'){ subPromptEl.textContent='Listen carefully and repeat after listening.'; showListen(task.text); }
+      if(task.type==='speak'){ subPromptEl.textContent='Record your voice and try to match the sentence.'; showSpeak(task.text); }
+      if(task.type==='type'){ subPromptEl.textContent='Type the sentence exactly (punctuation counts).'; showType(task); }
+      updateProgressBar(); }
+
+    // Listen task
+    function showListen(text){ activityArea.innerHTML = `<div style="margin-top:12px"><button id='playListen'>🔊 Play Audio</button></div>`;
+      document.getElementById('playListen').onclick = ()=> speakText(text);
+    }
+
+    // Speak task (speech recognition)
+    let recognition = null;
+    function initRec(){ const Rec = window.SpeechRecognition || window.webkitSpeechRecognition || null; if(!Rec) return null; recognition = new Rec(); recognition.lang='en-US'; recognition.interimResults=false; recognition.maxAlternatives=1; recognition.onresult = (e)=>{ const sp = e.results[0][0].transcript; evaluateSpeech(sp); }; recognition.onerror = (e)=>{ alert('Speech error: '+ e.error); }; }
+
+    function showSpeak(text){ activityArea.innerHTML = `<div style="margin-top:12px"><div style='font-size:15px'>Say this sentence:</div><div style='margin:8px 0;font-weight:700'>${text}</div><div class='controls'><button id='startRec'>🎤 Start Recording</button><button id='stopRec' class='alt'>⏹ Stop</button></div></div>`;
+      if(!recognition) initRec(); document.getElementById('startRec').onclick = ()=>{ if(!recognition) return alert('SpeechRecognition not supported in this browser. Use Chrome.'); recognition.start(); };
+      document.getElementById('stopRec').onclick = ()=>{ if(recognition) recognition.stop(); };
+    }
+
+    function evaluateSpeech(spoken){ const target = lessons[currentLesson].tasks[currentTaskIndex].text.toLowerCase(); const a = spoken.toLowerCase().split(/\s+/); const b = target.split(/\s+/); let matches=0; b.forEach(w=>{ if(a.includes(w)) matches++; }); const score = Math.round(matches/b.length*100); resultEl.textContent = `You said: "${spoken}" — Match: ${score}%`;
+      if(score>60){ resultEl.style.color='green'; markComplete(); } else { resultEl.style.color='red'; }
+    }
+
+    // Type task
+    function showType(task){ activityArea.innerHTML = `<div style="margin-top:12px"><input id='typeAns' class='answer-input' placeholder='Type the sentence here' /><div style='margin-top:8px'><button id='checkType'>Check Answer</button></div></div>`;
+      document.getElementById('checkType').onclick = ()=>{ const val = document.getElementById('typeAns').value.trim(); if(val===task.answer){ resultEl.textContent='Correct! ✅'; resultEl.style.color='green'; markComplete(); } else { resultEl.textContent='Not exact — check capitalization and punctuation.'; resultEl.style.color='red'; } }
+    }
+
+    // Progress
+    function markComplete(){ state.completed[currentLesson] = state.completed[currentLesson] || {}; state.completed[currentLesson][currentTaskIndex]=true; // advance to next task
+      // streak
+      const today = new Date().toISOString().slice(0,10);
+      if(state.streakDay===today){} else { if(state.streakDay && (new Date(state.streakDay).setHours(0,0,0,0) === new Date(Date.now()-86400000).setHours(0,0,0,0))){ state.streak = (state.streak||0)+1; } else { state.streak = 1; } state.streakDay = today; }
+      save(); updateProgressBar(); // small delay then next
+      setTimeout(()=>{ currentTaskIndex = (currentTaskIndex+1) % lessons[currentLesson].tasks.length; loadTask(); },900);
+    }
+
+    function updateProgressBar(){ const total = lessons.length * 3; let done=0; lessons.forEach((l,i)=>{ const comp = state.completed[i] || {}; done += Object.keys(comp).length; }); const pct = Math.round((done/total)*100); document.getElementById('bar').style.width = pct + '%'; document.getElementById('streak').textContent = `Streak: ${state.streak||0} 🔥`; }
+
+    // Utilities
+    function speakText(text){ if(!('speechSynthesis' in window)) return alert('TTS not supported — use Chrome.'); const u=new SpeechSynthesisUtterance(text); u.lang='en-US'; u.rate=0.95; speechSynthesis.cancel(); speechSynthesis.speak(u); }
+
+    // Controls
+    document.getElementById('listenBtn').onclick = ()=>{ const t = lessons[currentLesson].tasks[currentTaskIndex]; if(t) speakText(t.text); else alert('Select a lesson.'); };
+    document.getElementById('speakBtn').onclick = ()=>{ if(!recognition) initRec(); if(recognition) recognition.start(); };
+    document.getElementById('typeBtn').onclick = ()=>{ const t = lessons[currentLesson].tasks[currentTaskIndex]; if(t.type!=='type'){ // switch
+        // find next type task in same lesson
+        const idx = lessons[currentLesson].tasks.findIndex(x=>x.type==='type'); if(idx!==-1){ currentTaskIndex=idx; loadTask(); } else alert('No typing task in this lesson.');
+      } else alert('This is a typing task.'); };
+    document.getElementById('mcqBtn').onclick = ()=>{ // quick MCQ from other lesson
+      const r = lessons[Math.floor(Math.random()*lessons.length)]; const optText = [`${r.tasks[0].text}`,'Nothing','Hello','Good']; activityArea.innerHTML = `<div style="margin-top:12px"><div style='font-weight:700'>Choose the correct sentence:</div><div style='margin:8px 0'>${r.tasks[0].text}</div>${optText.map((o,i)=>`<div style='margin-top:6px'><button onclick="(function(i){ if(i===0){ alert('Correct!'); markComplete(); } else alert('Wrong'); })( ${i} )">${o}</button></div>`).join('')}</div>`;
+    };
+
+    // Init
+    renderLessons(); renderVocab(); selectLesson(0); updateProgressBar();
+  </script>
+</body>
+</html>
